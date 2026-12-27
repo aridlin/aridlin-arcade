@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Aridlin Arcade
+GenericName=Steam Library
+Comment=Browse and launch Steam games
+Exec=aridlin-arcade
+Icon=aridlin-arcade
+Terminal=false
+Categories=Game;
+Keywords=Steam;Proton;Library;
+StartupWMClass=aridlin-arcade
