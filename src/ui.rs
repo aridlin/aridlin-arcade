@@ -1870,7 +1870,9 @@ impl eframe::App for App {
         }
         if let Some(file) = self.snapshot.clone() {
             ctx.request_repaint_after(Duration::from_millis(100));
-            if Instant::now() >= self.capture_at {
+            if Instant::now() >= self.capture_at
+                && (self.art.pending == 0 || self.capture_at.elapsed() > Duration::from_secs(30))
+            {
                 ctx.send_viewport_cmd(ViewportCommand::Screenshot(Default::default()))
             }
             let capture = ctx.input(|i| {

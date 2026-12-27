@@ -4,6 +4,8 @@ A native Linux launcher for your Steam library. Pick a game, check what it needs
 
 Arcade uses Rust and egui with the typography, halftone artwork and green palette from [Aridlin Recovery](https://github.com/aridlin/aridlin-recovery).
 
+![Installed games with Celeste selected and a grid of Hero Fade cards](docs/library.png)
+
 ## Install
 
 Download the Linux x86-64 archive and SHA256SUMS from [Releases](https://github.com/aridlin/aridlin-arcade/releases/latest). In the download directory, run
@@ -25,6 +27,10 @@ Open **Aridlin Arcade** from your application menu. You can also run `./aridlin-
 - **Play today** mixes up to eight installed favourites, recent games and other picks each day. Skip replaces one pick until tomorrow. **Manage → Never suggest** keeps the game in your library without recommending it.
 - **History** shows other games found in the local play history or collections. Steam checks access when you request installation. This offline list may omit games you own.
 - **Hide** removes a title from every regular shelf. Restore it from **Hidden** whenever you want. Storage and Proton still show hidden installations.
+
+![Play today with Terraria selected and eight daily suggestions](docs/play-today.png)
+
+Both screenshots were captured on a virtual X11 display with sample profile data and locally generated Hero Fade cards. A fresh installation uses the artwork already available on your machine.
 
 ## Manage and play
 

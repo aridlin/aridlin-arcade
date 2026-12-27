@@ -22,6 +22,7 @@ pub struct Art {
     receiver: mpsc::Receiver<(Job, Option<ColorImage>)>,
     cache: HashMap<Job, (Option<TextureHandle>, u64)>,
     frame: u64,
+    pub pending: usize,
     pub mast: TextureHandle,
     pub fold: TextureHandle,
     pub rule: TextureHandle,
@@ -95,6 +96,7 @@ impl Art {
             receiver,
             cache: Default::default(),
             frame: 0,
+            pending: 0,
             mast: tex(include_bytes!("../art/press_mast.png")),
             fold: tex(include_bytes!("../art/press_fold.png")),
             rule: tex(include_bytes!("../art/press_rule.png")),
@@ -103,6 +105,7 @@ impl Art {
     pub fn tick(&mut self, ctx: &Context) {
         self.frame += 1;
         for (job, pixels) in self.receiver.try_iter() {
+            self.pending -= 1;
             if let Some((tex, _)) = self.cache.get_mut(&job) {
                 *tex = pixels.map(|img| ctx.load_texture("steam", img, TextureOptions::LINEAR))
             }
@@ -121,7 +124,9 @@ impl Art {
         let Some(file) = path else { return false };
         let key = (kind, file.clone());
         let (tex, seen) = self.cache.entry(key.clone()).or_insert_with(|| {
-            let _ = self.sender.send(key);
+            if self.sender.send(key).is_ok() {
+                self.pending += 1;
+            }
             (None, self.frame)
         });
         *seen = self.frame;

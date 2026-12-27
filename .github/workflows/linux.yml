@@ -20,6 +20,7 @@ jobs:
         run: |
           mkdir -p dist/aridlin-arcade-linux-x86_64
           cp target/release/aridlin-arcade packaging/* art/*OFL* README.md dist/aridlin-arcade-linux-x86_64/
+          cp -r docs dist/aridlin-arcade-linux-x86_64/
           cd dist
           tar -czf aridlin-arcade-linux-x86_64.tar.gz aridlin-arcade-linux-x86_64
           sha256sum *.tar.gz > SHA256SUMS
