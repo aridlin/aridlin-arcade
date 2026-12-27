@@ -87,6 +87,7 @@ enum Panel {
     Overlay,
 }
 pub struct App {
+    chat: crate::chat::Chat,
     lib: Library,
     art: Art,
     page: Page,
@@ -259,6 +260,7 @@ impl App {
         setup(ctx);
         let prefs = Prefs::load(lib.account);
         let mut app = Self {
+            chat: Default::default(),
             lib,
             prefs,
             art: Art::new(ctx),
@@ -283,7 +285,10 @@ impl App {
                 "recent" => app.filter = 2,
                 "storage" => app.page = Page::Storage,
                 "proton" => app.page = Page::Proton,
-                "friends" => app.page = Page::Friends,
+                "friends" => {
+                    app.page = Page::Friends;
+                    app.chat = crate::chat::Chat::preview()
+                }
                 "details" => {
                     app.panel = app
                         .lib
@@ -344,7 +349,7 @@ impl App {
         let msg = match act {
             Action::Play(_) => "Launch requested in Steam",
             Action::Folder(_) => "Opening folder",
-            Action::Chat(_) => "Opening Steam chat",
+
             _ => "Request sent to Steam",
         };
         match act.send(&self.lib.root) {
@@ -422,6 +427,9 @@ impl App {
                 mono(15.),
                 col,
             );
+            if page == Page::Friends && self.chat.unread() > 0 {
+                p.circle_filled(t.right_top() + vec2(-7., 14.), 4., LEAF);
+            }
             if response.clicked() {
                 self.page = page;
                 self.query.clear();
@@ -486,7 +494,7 @@ impl App {
                 }
                 Page::Storage => "Steam handles moves and removal    /    F5 to refresh",
                 Page::Proton => "Select a game to inspect compatibility and open its settings",
-                Page::Friends => "Cached contacts    /    Open Steam for live status and messages",
+                Page::Friends => "In game first    /    Select a friend to chat    /    Enter to send",
             }
             .to_string()
         };
@@ -584,48 +592,25 @@ impl App {
         }
         let x = r.left() + 8.;
         let y = r.center().y;
-        let state = if self.filter == 3 {
-            "PLAY TODAY"
-        } else if self.filter == 5 {
-            "HIDDEN"
-        } else if g.installed() {
-            "INSTALLED"
-        } else {
-            "HISTORY"
-        };
-        p.rect_filled(boxat(x, y - 78., 8., 8.), 0., LEAF);
-        text(
-            &p,
-            pos2(x + 18., y - 74.),
-            Align2::LEFT_CENTER,
-            format!("{state}    /    {}", last(g.last).to_uppercase()),
-            mono(12.),
-            LEAF,
-        );
-        let w = r.width() * 0.46;
-        let mut n = (r.height() * 0.225).clamp(34., 52.);
-        while n > 24. && p.layout_no_wrap(g.name.clone(), title(n), PAPER).size().x > w {
-            n -= 1.
+        let w = r.width() * 0.49;
+        let mut n = 33.;
+        while n > 21. && p.layout_no_wrap(g.name.clone(), title(n), PAPER).size().x > w {
+            n -= 1.;
         }
-        let mut job = text::LayoutJob::simple(g.name.clone(), title(n), PAPER, w);
-        job.wrap.max_rows = 2;
-        job.sections[0].format.extra_letter_spacing = -0.04 * n;
-        let galley = p.layout_job(job);
-        let corner = pos2(x - 2., y - 31. - galley.size().y / 2.);
-        p.galley(corner + vec2(1., 2.), galley.clone(), INK);
-        p.galley(corner, galley, PAPER);
+        fit(&p, pos2(x, y - 38.), &g.name, title(n), PAPER, w);
         let stats = if g.installed() {
             format!(
-                "{}  /  {}  /  {}",
+                "{}  /  {}  /  {}  /  {}",
+                last(g.last),
                 played(g.mins),
                 size(g.bytes),
                 g.engine()
             )
         } else {
-            format!("{}   /   Previously played", played(g.mins))
+            format!("{}  /  {}  /  Not installed", last(g.last), played(g.mins))
         };
-        fit(&p, pos2(x, y + 11.), &stats, mono(13.), MINT, w + 15.);
-        let y = y + 37.;
+        fit(&p, pos2(x, y - 5.), &stats, mono(12.), MINT, w + 18.);
+        let y = y + 11.;
         let label = if !g.installed() {
             "INSTALL"
         } else if g.update {
@@ -635,7 +620,7 @@ impl App {
         };
         let play = key(
             ui,
-            boxat(x, y, 170., 44.),
+            boxat(x, y, 170., 36.),
             label,
             Some(if g.installed() {
                 Icon::Play
@@ -646,13 +631,13 @@ impl App {
         );
         for j in 0..5 {
             let end = x + 169. - j as f32 * 4.;
-            line(&p, pos2(end - 8., y + 43.), pos2(end, y + 35.), LINE);
+            line(&p, pos2(end - 8., y + 35.), pos2(end, y + 27.), LINE);
         }
         if play.clicked() {
             self.play(i)
         }
         let star = self.prefs.favourite(&self.lib, id);
-        if key(ui, boxat(x + 182., y, 46., 44.), "", Some(Icon::Star), star)
+        if key(ui, boxat(x + 182., y, 46., 36.), "", Some(Icon::Star), star)
             .on_hover_text(if star {
                 "Remove from favourites"
             } else {
@@ -664,7 +649,7 @@ impl App {
         }
         if key(
             ui,
-            boxat(x + 240., y, 120., 44.),
+            boxat(x + 240., y, 120., 36.),
             "Manage",
             Some(Icon::Adjust),
             false,
@@ -676,7 +661,7 @@ impl App {
         let hidden = self.prefs.hidden(&self.lib, id);
         if key(
             ui,
-            boxat(x + 372., y, if hidden { 92. } else { 68. }, 44.),
+            boxat(x + 372., y, if hidden { 92. } else { 68. }, 36.),
             if hidden { "Restore" } else { "Hide" },
             None,
             false,
@@ -698,7 +683,7 @@ impl App {
             });
         }
         if self.filter == 3
-            && key(ui, boxat(x + 452., y, 76., 44.), "Skip", None, false)
+            && key(ui, boxat(x + 452., y, 76., 36.), "Skip", None, false)
                 .on_hover_text("Replace this suggestion for today")
                 .clicked()
         {
@@ -1042,66 +1027,19 @@ impl App {
             self.selected = Some(g.id)
         }
     }
-    fn friend(&mut self, ui: &Ui, r: Rect, i: usize) {
-        let f = &self.lib.friends[i];
-        let p = ui.painter();
-        let response = hit(ui, r, ("friend", i));
-        let y = r.center().y;
-        if response.hovered() {
-            p.rect_filled(r, 0., DARK);
-        }
-        let avatar = boxat(r.left() + 8., y - 21., 42., 42.);
-        if !self.art.image(p, avatar, f.avatar.as_ref(), Kind::Avatar) {
-            p.rect_filled(avatar, 0., LINE);
-            text(
-                p,
-                avatar.center(),
-                Align2::CENTER_CENTER,
-                f.name.chars().next().unwrap_or('?'),
-                title(18.),
-                PAPER,
-            );
-        }
-        fit(
-            p,
-            pos2(r.left() + 66., y),
-            &f.name,
-            mono(15.),
-            PAPER,
-            r.width() - 170.,
-        );
-        icon(p, pos2(r.right() - 70., y), Icon::Chat, LEAF);
-        text(
-            p,
-            pos2(r.right() - 14., y),
-            Align2::RIGHT_CENTER,
-            "Chat",
-            mono(14.),
-            LEAF,
-        );
-        line(p, r.left_bottom(), r.right_bottom(), LINE);
-        if response.clicked() {
-            self.send(Action::Chat(f.id))
-        }
-    }
     fn scroll(&mut self, ui: &mut Ui, r: Rect, items: &[usize]) {
         let grid = self.page == Page::Library && !self.prefs.list;
-        let friends = self.page == Page::Friends;
+
         let gap = 17.;
         let width = r.width() - 10.;
         let cols = if grid {
             ((width + gap) / 178.).round().max(3.) as usize
-        } else if friends {
-            (width / 380.).floor().max(1.) as usize
         } else {
             1
         };
         let w = ((width + gap) / cols as f32 - gap).floor();
         let h = if grid { (w * 1.5).round() + 46. } else { 66. };
-        let max = items
-            .first()
-            .filter(|_| !friends)
-            .map_or(1, |&i| self.lib.games[i].bytes);
+        let max = items.first().map_or(1, |&i| self.lib.games[i].bytes);
         let mut area = ScrollArea::vertical()
             .id_salt("shelf")
             .auto_shrink([false, false]);
@@ -1123,9 +1061,7 @@ impl App {
                             w,
                             if grid { h - 16. } else { h },
                         );
-                        if friends {
-                            self.friend(ui, cell, i)
-                        } else if grid {
+                        if grid {
                             self.card(ui, cell, i)
                         } else {
                             self.row(ui, cell, i, max)
@@ -1213,7 +1149,7 @@ impl App {
         }
     }
     fn library(&mut self, ui: &mut Ui, r: Rect) {
-        let h = (r.height() * 0.34).clamp(190., 264.);
+        let h = (r.height() * 0.20).clamp(134., 152.);
         let items = list_indices(
             &self.lib,
             &self.prefs,
@@ -1249,10 +1185,15 @@ impl App {
         let x = r.left();
         let y = r.top();
         let end = r.right();
+        if self.page == Page::Friends {
+            self.search(ui, boxat(end - 402., y + 20., 235., 38.));
+            self.chat.show(ui, r, &self.lib, &mut self.art, &self.query);
+            return;
+        }
         let (name, button, action, k) = match self.page {
             Page::Storage => ("Storage", "Manage drives", Action::Storage, Icon::Storage),
             Page::Proton => ("Proton", "Steam settings", Action::Settings, Icon::Adjust),
-            _ => ("Friends", "Friends & chat", Action::Friends, Icon::Chat),
+            _ => unreachable!(),
         };
         text(
             &p,
@@ -1406,38 +1347,17 @@ impl App {
                 );
                 bottom += 24.;
             }
-            _ => {
-                text(
-                    &p,
-                    pos2(x, y + 96.),
-                    Align2::LEFT_CENTER,
-                    "Cached Steam contacts. Chat opens a conversation in Steam.",
-                    mono(14.),
-                    MINT,
-                );
-                bottom = y + 124.;
-            }
+            _ => unreachable!(),
         }
         line(&p, pos2(x, bottom), pos2(end, bottom), LINE);
-        let items = if self.page == Page::Friends {
-            let query = self.query.to_lowercase();
-            self.lib
-                .friends
-                .iter()
-                .enumerate()
-                .filter(|(_, f)| f.name.to_lowercase().contains(&query))
-                .map(|(i, _)| i)
-                .collect()
-        } else {
-            list_indices(
-                &self.lib,
-                &self.prefs,
-                self.page,
-                self.filter,
-                self.disk,
-                &self.query,
-            )
-        };
+        let items = list_indices(
+            &self.lib,
+            &self.prefs,
+            self.page,
+            self.filter,
+            self.disk,
+            &self.query,
+        );
         let body = Rect::from_min_max(pos2(x, bottom + 1.), r.max);
         if items.is_empty() {
             self.empty(ui, body)
@@ -1799,6 +1719,7 @@ impl eframe::App for App {
             ctx.set_zoom_factor(zoom);
         }
         self.art.tick(ctx);
+        self.chat.tick(ctx, &self.lib);
         if self.panel.is_none() {
             if self
                 .rendering
@@ -1821,6 +1742,7 @@ impl eframe::App for App {
                 && let Ok(lib) = rx.try_recv()
             {
                 if self.lib.account != lib.account {
+                    self.chat = Default::default();
                     self.prefs = Prefs::load(lib.account)
                 }
                 let new_titles = lib

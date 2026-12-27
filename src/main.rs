@@ -1,4 +1,5 @@
 mod art;
+mod chat;
 mod steam;
 mod ui;
 mod vdf;

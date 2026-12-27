@@ -561,7 +561,7 @@ pub enum Action {
     Properties(u32),
     Verify(u32),
     Uninstall(u32),
-    Chat(u64),
+
     Friends,
     Overlay,
     Storage,
@@ -578,7 +578,7 @@ impl Action {
             Properties(i) => format!("gameproperties/{i}"),
             Verify(i) => format!("validate/{i}"),
             Uninstall(i) => format!("uninstall/{i}"),
-            Chat(i) => format!("friends/message/{i}"),
+
             Friends => "open/friends".into(),
             Overlay => "open/settings/ingame".into(),
             Storage => "open/settings/storage".into(),
@@ -627,10 +627,6 @@ mod tests {
     fn only_typed_steam_requests() {
         assert_eq!(Action::Play(220).uri(), "steam://rungameid/220");
         assert_eq!(Action::Install(70).uri(), "steam://install/70");
-        assert_eq!(
-            Action::Chat(76561197960265729).uri(),
-            "steam://friends/message/76561197960265729"
-        );
         assert_eq!(Action::Properties(50).uri(), "steam://gameproperties/50");
         assert_eq!(Action::Uninstall(70).uri(), "steam://uninstall/70");
         assert!(safe_folder(Path::new("/"), "../tmp").is_none());

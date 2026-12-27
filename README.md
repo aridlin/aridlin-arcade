@@ -8,6 +8,8 @@ Arcade uses Rust and egui with the typography, halftone artwork and green palett
 
 ## Install
 
+For in-app Steam chat, install Node.js 22+ and npm before running the installer. The installer uses npm to install pinned chat dependencies. The game library also works on its own.
+
 Download the Linux x86-64 archive and SHA256SUMS from [Releases](https://github.com/aridlin/aridlin-arcade/releases/latest). In the download directory, run
 
 ```sh
@@ -30,7 +32,7 @@ Open **Aridlin Arcade** from your application menu. You can also run `./aridlin-
 
 ![Play today with Terraria selected and eight daily suggestions](docs/play-today.png)
 
-Both screenshots were captured on a virtual X11 display with sample profile data and locally generated Hero Fade cards. A fresh installation uses the artwork already available on your machine.
+The library screenshots were captured on a virtual X11 display with sample profile data and locally generated Hero Fade cards. A fresh installation uses the artwork already available on your machine.
 
 ## Manage and play
 
@@ -38,7 +40,17 @@ Both screenshots were captured on a virtual X11 display with sample profile data
 
 **Proton** lists installed builds, detected prefixes, overrides and previously used runtimes. Choose a game, open **Properties** and select **Compatibility** in Steam to change Proton.
 
-**Friends** reads cached names and avatars for the most recently updated local profile. The list may be stale. Click a contact to open Steam Chat. The overlay button opens in-game settings. Steam handles login, live presence, messages, game execution, downloads, file operations and its in-game overlay. [Steam overlay documentation](https://partner.steamgames.com/doc/features/overlay)
+The overlay button opens Steam’s in-game settings. Steam handles game execution, downloads, file operations and its [in-game overlay](https://partner.steamgames.com/doc/features/overlay).
+
+## Chat in Arcade
+
+![Friends sorted by game and availability alongside a direct conversation with sample messages](docs/friends.png)
+
+Open **Friends → Connect** and scan the code using Steam Guard for the active library account. Approve only the Aridlin Arcade sign-in you just started. Connecting sets this chat session online. **Disconnect** or quit Arcade to end it. Each new session requires approval.
+
+The native Rust panel shows friends in-game first, followed by other online friends, away friends and offline friends. Search by name, select a friend to load up to 80 recent messages, and press Enter or click Send. Before connecting, cached contacts have no live status.
+
+A local Node.js process connects to Steam with [steam-session](https://github.com/DoctorMcKay/node-steam-session) and [steam-user](https://github.com/DoctorMcKay/node-steam-user). Arcade does not ask for your password, import your desktop login or save chat credentials or message history to disk. The screenshot uses a sample conversation and fictional contacts.
 
 ## Local data and artwork
 
@@ -46,18 +58,21 @@ Arcade reads Steam manifests, configuration and cached artwork. It never writes 
 
 Optional Hero Fade cards take priority. Place portrait files named `<appid>p.jpg` and horizontal cards named `<appid>.jpg` in `$XDG_DATA_HOME/aridlin-arcade/hero-fade-v2` (normally under `~/.local/share`). Arcade keeps these files between launches. The RAM texture cache is separate.
 
-The launcher works without Node.js. For an optional **trusted local** card generator, put its absolute JavaScript path in the single-line file `~/.config/aridlin-arcade/renderer`. Arcade runs that script with Node when cards are missing, passing JSON on standard input. Run `aridlin-arcade --card-list` to see the format for your library. The renderer receives the local Steam path, account number and game list. Keep that output private. The standalone generator and game assets are not bundled.
+For an optional **trusted local** card generator, put its absolute JavaScript path in the single-line file `~/.config/aridlin-arcade/renderer`. Arcade runs that script with Node when cards are missing, passing JSON on standard input. Run `aridlin-arcade --card-list` to see the format for your library. The renderer receives the local Steam path, account number and game list. Keep that output private. The standalone generator and game assets are not bundled.
 
 ## Build from source
 
 Use a current stable Rust toolchain, a C linker, pkg-config and Linux graphics development libraries.
 
 ```sh
+(cd chat && npm ci --ignore-scripts && node --test bridge.test.js)
 cargo test --locked
 cargo build --release --locked
 ./target/release/aridlin-arcade --scan
 ./target/release/aridlin-arcade
 ```
+
+For local chat development, run the debug build from the repository root with `cargo run --locked`. The release binary uses the chat helper installed by `install.sh`.
 
 The scanner supports text KeyValues, version 41 appinfo and version 42 shards. The installed library remains usable when the optional binary catalog is missing. Steam protocol actions depend on the installed client.
 

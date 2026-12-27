@@ -1,0 +1,28 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const EventEmitter=require('node:events');
+const {attach,friend}=require('./bridge');
+const id='76561197960265770';
+test('presence, history, inbound chat, explicit send and relationship changes', async()=>{
+  const user=Object.assign(new EventEmitter(),{chat:new EventEmitter(),myFriends:{[id]:3},users:{[id]:{player_name:'Sky',persona_state:1,game_played_app_id:220}},steamID:'76561197960265771'});
+  let calls=0;
+  const events=[];
+  const request=attach(user,m=>events.push(m));
+  user.chat.getFriendMessageHistory=async()=>({messages:[{sender:id,server_timestamp:new Date(10000),message:'hi'}]});
+  user.chat.sendFriendMessage=async(target,s,opts)=>{calls++;assert.equal(target,id);assert.equal(opts.containsBbCode,false);return {modified_message:s,server_timestamp:new Date(13000)}};
+  assert.equal(friend(user,id).game,220);
+  user.emit('friendsList');
+  await new Promise(resolve=>setTimeout(resolve,200));
+  assert.equal(events.pop().people[0].name,'Sky');
+  await request({type:'history',id});
+  assert.equal(events.pop().items[0].time,10);
+  user.chat.emit('friendMessage',{steamid_friend:id,message:'hello'});
+  assert.equal(events.pop().item.mine,false);
+  assert.equal(calls,0);
+  await request({type:'send',id,text:'Hi'});
+  assert.equal(events.pop().item.mine,true);
+  delete user.myFriends[id];
+  await request({type:'send',id,text:'Hi'});
+  assert.equal(events.pop().type,'failed');
+  assert.equal(calls,1);
+});
